@@ -1,0 +1,11 @@
+# Exact third-party surface of the Space demo (hf_space/app.py -> dashboard/app.py
+# -> finops.{extraction,evaluation,ingestion,retrieval,agent} with the mock backend).
+# The finops package itself is imported from source via sys.path (see app.py), so
+# no editable install is needed — `-e ..[ui]` would drag in the full training stack
+# (torch, transformers, faiss, ...) and breaks when pip's CWD is the Space repo root.
+# openai / anthropic are optional lazy imports (backend toggle) and deliberately omitted.
+streamlit>=1.39.0
+pandas>=2.2.0
+loguru>=0.7.2
+pydantic>=2.9.0
+rank-bm25>=0.2.2

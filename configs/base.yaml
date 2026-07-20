@@ -1,0 +1,65 @@
+# Base config — Hydra-compatible. Override per-experiment.
+
+defaults:
+  - _self_
+
+project:
+  name: finops-agent
+  data_dir: ./data
+  cache_dir: ~/.cache/huggingface
+
+ingestion:
+  sec:
+    tickers:
+      - AAPL
+      - MSFT
+      - NVDA
+      - GOOGL
+      - META
+    filing_types: [10-K, 10-Q]
+    limit_per_ticker: 2
+
+  chunking:
+    chunk_size_tokens: 800
+    chunk_overlap_tokens: 100
+    splitter: semantic  # or "character"
+
+retrieval:
+  embedding_model: BAAI/bge-large-en-v1.5
+  reranker_model: BAAI/bge-reranker-base
+  qdrant:
+    url: http://localhost:6333
+    collection: finops_v1
+  top_k_retrieve: 20
+  top_k_rerank: 5
+
+extraction:
+  base_model: Qwen/Qwen2.5-7B-Instruct  # or meta-llama/Llama-3.1-8B-Instruct
+  use_lora: false                        # flip to true after Phase 2
+  lora_adapter: null                      # set to your HF adapter path after Phase 2
+
+generation:
+  temperature: 0.1
+  max_new_tokens: 512
+  top_p: 0.9
+
+evaluation:
+  finqa_split: dev
+  custom_eval_set: ./data/eval/custom_finqa_v1.jsonl
+
+quantization:           # used in Phase 4
+  variants:
+    - fp16
+    - bnb_8bit
+    - bnb_4bit_nf4
+    - gptq_4bit
+  kv_cache_dtypes:
+    - fp16
+    - fp8
+
+distillation:           # used in Phase 6
+  teacher: Qwen/Qwen2.5-7B-Instruct  # paired with the LoRA adapter
+  student_candidates:
+    - Qwen/Qwen2.5-1.5B-Instruct
+    - meta-llama/Llama-3.2-1B-Instruct
+  kd_losses: [ce, kl, hidden_state]  # ablation set

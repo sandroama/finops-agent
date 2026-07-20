@@ -1,0 +1,74 @@
+[
+  {
+    "config": "phase4:fp32",
+    "quality": 1.0,
+    "latency_ms": 6.524603999423562,
+    "bytes_per_unit": 90861056,
+    "cost_per_1k_answers_usd": 0.006524603999423562,
+    "notes": "model bytes; quality = hidden-state-overlap"
+  },
+  {
+    "config": "phase4:int8_dynamic",
+    "quality": 0.9889628158249805,
+    "latency_ms": 6.530749498779187,
+    "bytes_per_unit": 47719424,
+    "cost_per_1k_answers_usd": 0.006530749498779187,
+    "notes": "model bytes; quality = hidden-state-overlap"
+  },
+  {
+    "config": "phase5:flat_fp32",
+    "quality": 0.375,
+    "latency_ms": 0.019666498701553792,
+    "bytes_per_unit": 1536,
+    "cost_per_1k_answers_usd": 1.9666498701553792e-05,
+    "notes": "bytes/vec; quality = recall@10"
+  },
+  {
+    "config": "phase5:ivfpq_m16",
+    "quality": 0.375,
+    "latency_ms": 0.26135450025321916,
+    "bytes_per_unit": 16,
+    "cost_per_1k_answers_usd": 0.0002613545002532192,
+    "notes": "bytes/vec; quality = recall@10"
+  },
+  {
+    "config": "phase5:ivfpq_m32",
+    "quality": 0.375,
+    "latency_ms": 0.556479502847651,
+    "bytes_per_unit": 32,
+    "cost_per_1k_answers_usd": 0.000556479502847651,
+    "notes": "bytes/vec; quality = recall@10"
+  },
+  {
+    "config": "phase5:ivfpq_m8",
+    "quality": 0.375,
+    "latency_ms": 0.11816650294349529,
+    "bytes_per_unit": 8,
+    "cost_per_1k_answers_usd": 0.00011816650294349529,
+    "notes": "bytes/vec; quality = recall@10"
+  },
+  {
+    "config": "phase5:scalar_int8",
+    "quality": 0.375,
+    "latency_ms": 0.16441699699498713,
+    "bytes_per_unit": 384,
+    "cost_per_1k_answers_usd": 0.00016441699699498713,
+    "notes": "bytes/vec; quality = recall@10"
+  },
+  {
+    "config": "phase6:student_tiny-gpt2",
+    "quality": 0.9975974031094665,
+    "latency_ms": 0.0,
+    "bytes_per_unit": 0,
+    "cost_per_1k_answers_usd": 0.0,
+    "notes": "distilled (final_loss=0.0024)"
+  },
+  {
+    "config": "phase6:teacher_tiny-gpt2",
+    "quality": 1.0,
+    "latency_ms": 0.0,
+    "bytes_per_unit": 0,
+    "cost_per_1k_answers_usd": 0.0,
+    "notes": "teacher reference"
+  }
+]

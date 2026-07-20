@@ -1,0 +1,48 @@
+cff-version: 1.2.0
+title: "finops-agent — Efficient FinOps Intelligence Agent"
+message: "If you use this software, please cite it as below."
+type: software
+authors:
+  - family-names: Amaglobeli
+    given-names: Sandro
+    affiliation: Northeastern University
+date-released: 2026-04-28
+license: MIT
+url: "https://github.com/sandroama/finops-agent"
+version: "0.1.0"
+abstract: >-
+  An efficient financial LLM agent combining RAG, LoRA fine-tuning,
+  citation-faithfulness alignment, and quantization benchmarking. Built around
+  five pre-registered research questions covering extraction quality, citation
+  faithfulness, inference quantization, vector-index quantization, and
+  quality-per-dollar Pareto optimization.
+keywords:
+  - large language models
+  - retrieval augmented generation
+  - LoRA
+  - DPO
+  - quantization
+  - distillation
+  - financial NLP
+  - agent
+references:
+  - type: article
+    authors:
+      - family-names: Hu
+        given-names: Edward J.
+    title: "LoRA: Low-Rank Adaptation of Large Language Models"
+    year: 2021
+    url: "https://arxiv.org/abs/2106.09685"
+  - type: article
+    authors:
+      - family-names: Rafailov
+        given-names: Rafael
+    title: "Direct Preference Optimization: Your Language Model is Secretly a Reward Model"
+    year: 2023
+    url: "https://arxiv.org/abs/2305.18290"
+  - type: misc
+    authors:
+      - name: Google Research
+    title: "TurboQuant: Redefining AI efficiency with extreme compression"
+    year: 2024
+    url: "https://research.google/blog/turboquant-redefining-ai-efficiency-with-extreme-compression/"

@@ -1,0 +1,57 @@
+[
+  {
+    "config": "flat_fp32",
+    "n_docs": 320,
+    "n_queries": 16,
+    "recall_at_5": 0.25,
+    "recall_at_10": 0.375,
+    "mrr_at_10": 0.08975694444444444,
+    "bytes_per_vector": 1536,
+    "total_index_bytes": 491520,
+    "p50_query_ms": 0.019666498701553792
+  },
+  {
+    "config": "scalar_int8",
+    "n_docs": 320,
+    "n_queries": 16,
+    "recall_at_5": 0.25,
+    "recall_at_10": 0.375,
+    "mrr_at_10": 0.08975694444444444,
+    "bytes_per_vector": 384,
+    "total_index_bytes": 122880,
+    "p50_query_ms": 0.16441699699498713
+  },
+  {
+    "config": "ivfpq_m8",
+    "n_docs": 320,
+    "n_queries": 16,
+    "recall_at_5": 0.25,
+    "recall_at_10": 0.375,
+    "mrr_at_10": 0.22767857142857142,
+    "bytes_per_vector": 8,
+    "total_index_bytes": 2560,
+    "p50_query_ms": 0.11816650294349529
+  },
+  {
+    "config": "ivfpq_m16",
+    "n_docs": 320,
+    "n_queries": 16,
+    "recall_at_5": 0.25,
+    "recall_at_10": 0.375,
+    "mrr_at_10": 0.22767857142857142,
+    "bytes_per_vector": 16,
+    "total_index_bytes": 5120,
+    "p50_query_ms": 0.26135450025321916
+  },
+  {
+    "config": "ivfpq_m32",
+    "n_docs": 320,
+    "n_queries": 16,
+    "recall_at_5": 0.25,
+    "recall_at_10": 0.375,
+    "mrr_at_10": 0.22767857142857142,
+    "bytes_per_vector": 32,
+    "total_index_bytes": 10240,
+    "p50_query_ms": 0.556479502847651
+  }
+]

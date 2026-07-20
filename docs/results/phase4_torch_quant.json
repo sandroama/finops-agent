@@ -1,0 +1,18 @@
+[
+  {
+    "config": "fp32",
+    "n_calls": 8,
+    "latency_p50_ms": 6.524603999423562,
+    "latency_p95_ms": 11.944292004045565,
+    "model_bytes": 90861056,
+    "output_token_overlap": 1.0
+  },
+  {
+    "config": "int8_dynamic",
+    "n_calls": 8,
+    "latency_p50_ms": 6.530749498779187,
+    "latency_p95_ms": 7.062833996315021,
+    "model_bytes": 47719424,
+    "output_token_overlap": 0.9889628158249805
+  }
+]
