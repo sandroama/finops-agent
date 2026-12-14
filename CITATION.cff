@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "finops-agent — Efficient FinOps Intelligence Agent"
+title: "finops-agent: SEC-Filing Research Agent"
 message: "If you use this software, please cite it as below."
 type: software
 authors:
@@ -11,11 +11,11 @@ license: MIT
 url: "https://github.com/sandroama/finops-agent"
 version: "0.1.0"
 abstract: >-
-  An efficient financial LLM agent combining RAG, LoRA fine-tuning,
-  citation-faithfulness alignment, and quantization benchmarking. Built around
-  five pre-registered research questions covering extraction quality, citation
-  faithfulness, inference quantization, vector-index quantization, and
-  quality-per-dollar Pareto optimization.
+  A research workbench for SEC filings: hybrid BM25 + FAISS retrieval fused by reciprocal
+  rank fusion, schema-validated extraction, and a bounded ReAct loop over four audited tools
+  behind a FastAPI service. The agent runs with scripted and heuristic backends; no LLM-
+  generated answer has been evaluated. LoRA, DPO, quantization and distillation modules ran
+  only on small models or synthetic data.
 keywords:
   - large language models
   - retrieval augmented generation
