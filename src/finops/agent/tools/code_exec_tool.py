@@ -6,8 +6,10 @@ LLM might want (e.g. "what's the median revenue across these filings?").
 
 Safety:
     * AST-walked; rejects `Import`, `ImportFrom`, `Attribute` access on
-      anything but the whitelisted globals, function calls outside the
-      whitelist, and any statements (only one expression per call).
+      anything but the whitelisted globals, underscore-prefixed attributes,
+      any `read_*` / `to_*` / `load*` / `save*` member plus an explicit
+      I/O + introspection denylist (pd.eval, DataFrame.query, np.fromfile,
+      open, getattr, globals, ...), and any statements (one expression per call).
     * Hard-bounded execution time (default 2s).
 
 This is *not* a general-purpose Python sandbox. It is a calculator that
@@ -63,6 +65,46 @@ _ALLOWED_GLOBALS: dict[str, Any] = {
 }
 
 
+# ----- I/O and introspection primitives reachable *through* the whitelisted
+# modules. The free-name rule already blocks bare `open`/`eval`, but `pd` and
+# `np` carry their own file readers/writers and evaluators (pd.read_csv,
+# DataFrame.to_pickle, pd.eval, np.load, np.fromfile, ...) that the tool
+# description promises are unavailable. Denied by *member name*, on Attribute
+# and Name nodes alike, so `sorted(x, key=pd.read_csv)` is caught too.
+_DENIED_MEMBER_PREFIXES = ("read_", "to_", "load", "save")
+_DENIED_MEMBERS = frozenset(
+    {
+        # evaluators / introspection
+        "eval",
+        "exec",
+        "compile",
+        "__import__",
+        "query",
+        "getattr",
+        "setattr",
+        "delattr",
+        "vars",
+        "globals",
+        "locals",
+        # file / stream I/O
+        "open",
+        "fromfile",
+        "tofile",
+        "memmap",
+        "DataSource",
+        "io",
+        "HDFStore",
+        "ExcelFile",
+        "ExcelWriter",
+    }
+)
+
+
+def _check_member(name: str) -> None:
+    if name in _DENIED_MEMBERS or name.startswith(_DENIED_MEMBER_PREFIXES):
+        raise ValueError(f"I/O or introspection primitive is not allowed: {name!r}")
+
+
 class CodeExecArgs(BaseModel):
     expression: str = Field(
         ...,
@@ -75,31 +117,72 @@ class CodeExecArgs(BaseModel):
     timeout_seconds: float = Field(2.0, gt=0, le=10.0)
 
 
+def _bound_local_names(tree: ast.AST) -> set[str]:
+    """Names bound *inside* the expression: comprehension and lambda targets.
+
+    These appear as ``Name(Load)`` in the body but are not free references to
+    globals, so the free-name check must not reject them.
+    """
+    local: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.comprehension):
+            local.update(n.id for n in ast.walk(node.target) if isinstance(n, ast.Name))
+        elif isinstance(node, ast.Lambda):
+            a = node.args
+            for arg in (*a.posonlyargs, *a.args, *a.kwonlyargs):
+                local.add(arg.arg)
+            if a.vararg:
+                local.add(a.vararg.arg)
+            if a.kwarg:
+                local.add(a.kwarg.arg)
+    return local
+
+
 def _validate_ast(expr: str) -> None:
-    """Reject anything other than a single Expression with whitelisted refs."""
+    """Reject anything other than a single Expression with whitelisted refs.
+
+    Security note: the only thing standing between this "calculator" and RCE is
+    this walk plus the empty ``__builtins__`` at eval time. The empty builtins
+    do NOT stop the ``().__class__.__base__.__subclasses__()[i].__init__
+    .__globals__[...]`` dunder-walk — that reaches live modules (sys, os)
+    through pure attribute/subscript chaining. So the load-bearing rule is:
+    **no underscore-prefixed attribute access.** Every escape primitive
+    (``__class__``, ``__subclasses__``, ``__globals__``, …) is a dunder, and no
+    legitimate numpy/pandas/math/statistics method name starts with ``_``.
+    """
     tree = ast.parse(expr, mode="eval")
+    local_names = _bound_local_names(tree)
 
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             raise ValueError("imports are not allowed")
         if isinstance(node, ast.Attribute):
+            # Root-cause guard: block the entire dunder-walk escape class. Any
+            # underscore-prefixed attribute is off-limits; real calculator
+            # methods (.mean/.sum/.array/.sqrt/...) never start with one.
+            if node.attr.startswith("_"):
+                raise ValueError(f"underscore attribute access is not allowed: {node.attr!r}")
+            _check_member(node.attr)
             # allow attribute access only on whitelisted globals
             if isinstance(node.value, ast.Name) and node.value.id in _ALLOWED_GLOBALS:
                 continue
-            # nested: e.g. np.array(...).mean
-            if isinstance(node.value, (ast.Attribute, ast.Call, ast.Subscript)):
+            # Numerical intermediates retain the same member/name checks:
+            # (pd.Series([1, 2]) * 2).sum(), (-np.array([1, 2])).mean().
+            # ast.walk still visits every operand, so wrapping an I/O or
+            # introspection reference in arithmetic never hides it.
+            if isinstance(
+                node.value, (ast.Attribute, ast.Call, ast.Subscript, ast.BinOp, ast.UnaryOp)
+            ):
                 continue
             raise ValueError(f"attribute access not allowed on: {ast.dump(node)}")
         if isinstance(node, ast.Name):
-            # name-loads must be in whitelist or a comprehension target
+            # Stores (comprehension targets) are fine; loads must resolve to a
+            # whitelisted global or a name bound inside the expression itself.
             if isinstance(node.ctx, ast.Store):
                 continue
-            if node.id not in _ALLOWED_GLOBALS:
-                # Allow comprehension-bound names — they appear as Name(Load) too,
-                # but they're scoped inside the comp. Allowing any "free" Name
-                # that's not whitelisted would defeat the purpose. So we walk
-                # the comp targets explicitly:
-                pass
+            if node.id not in _ALLOWED_GLOBALS and node.id not in local_names:
+                raise ValueError(f"name is not allowed: {node.id!r}")
+            _check_member(node.id)
 
 
 def _eval_in_subprocess(expr: str, queue: multiprocessing.Queue) -> None:

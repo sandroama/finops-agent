@@ -19,6 +19,7 @@ dependencies = [
     "accelerate>=0.34.0",
     "bitsandbytes>=0.43.0",
     "datasets>=3.0.0",
+    "pyarrow==22.0.0",  # PyArrow 26 requires NumPy 2, this project uses NumPy 1.26
     "sentence-transformers>=3.0.0",
 
     # Retrieval

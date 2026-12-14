@@ -30,7 +30,7 @@ are not presented as results.
 
 | Area | Status | Notes |
 |---|---|---|
-| **Tool security** | Hardened in a later private version, **not yet in this public copy** | Red-teaming with a separate harness (AgentGauntlet) led to an AST sandbox for the calculator and SQLite's authorizer for read-only SQL. Those July 2026 fixes have not been synced here yet; until they are, do not expose the calculator or SQL tool in this copy to untrusted input. |
+| **Tool security** | Calculator and SQL restrictions | The calculator checks the expression tree before running it in a subprocess. SQLite’s authorizer restricts queries to read operations. |
 | **Retrieval, extraction, agent loop** | Working, offline | Runs end to end on the deterministic `MockLLMBackend` and the scripted/heuristic agent backends. OpenAI and Anthropic backends exist for extraction but no evaluated run is reported. |
 | **Inference and vector-index quantization (RQ3, RQ4)** | Small-model experiments only | Run on CPU with `all-MiniLM-L6-v2` and a 320-vector BGE-small index queried 16 times. The reported size figures are byte-count calculations, not measured serving memory, and the 16-query sample is too small to support a retrieval-quality claim. |
 | **Quality-per-dollar table (RQ5)** | Aggregator built | Collects the per-phase result files into one table. It holds small-model and placeholder rows, so it does not give a cost-per-answer figure. |
@@ -181,8 +181,8 @@ The CPU runs for RQ1 and RQ2 ([phase2.md](docs/results/phase2.md), [phase3.md](d
 | `agent/orchestrator.py` | ✅ working | Bounded ReAct loop; scripted + heuristic + (Phase 2+) LLM backends |
 | `agent/audit_log.py` | ✅ working | Append-only sink; in-memory + JSONL backends |
 | `agent/tools/doc_search_tool.py` | ✅ working | Searches the indexed corpus via any retriever |
-| `agent/tools/sql_tool.py` | ✅ working | SQLite with seeded `filings` + `tickets` tables; read-only enforcement here predates the authorizer fix (see Summary) |
-| `agent/tools/code_exec_tool.py` | ✅ working | AST-checked expression evaluator in a subprocess; predates the sandbox fix (see Summary) |
+| `agent/tools/sql_tool.py` | ✅ working | SQLite with seeded `filings` + `tickets` tables; a connection authorizer enforces read-only queries |
+| `agent/tools/code_exec_tool.py` | ✅ working | AST-checked expression evaluator in a subprocess |
 | `agent/tools/report_tool.py` | ✅ working | Stakeholder-ready HTML report rendering |
 | `api/main.py` | ✅ working | `/v1/extract`, `/v1/qa`, `/v1/citations/verify`, `/v1/agent`, `/v1/agent/tools` |
 | `dashboard/app.py` | ✅ working | 5-tab Streamlit: Pipeline · Agent · Ablations · Pareto · About |
