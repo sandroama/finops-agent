@@ -51,7 +51,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,ui]"
 
 # 2. Run the full suite + the end-to-end smoke (no GPU, no API keys)
-make test       # pytest tests/ — 104 tests (98 fast + 6 slow); `make test-fast` runs the fast subset in ~6s
+make test       # pytest tests/; `make test-fast` runs the fast subset
 make smoke      # ingest → chunk → BM25 → extract (mock) → eval
 
 # 3. Optional: live API + demo UI
@@ -189,7 +189,7 @@ The CPU runs for RQ1 and RQ2 ([phase2.md](docs/results/phase2.md), [phase3.md](d
 | `llm_optimization/torch_quant_bench.py` | ✅ runs | Phase 4 — RQ3 int8 dynamic quant, small model on CPU |
 | `llm_optimization/vector_quantization_bench.py` | ✅ runs | Phase 5 — RQ4 FAISS IVF-PQ / ScalarQuantizer, 320-vector index |
 | `llm_optimization/quality_per_dollar.py` | ✅ runs | Phase 6 — RQ5 Pareto aggregator |
-| `tests/` | ✅ **104 collected** | 19 test modules · 98 fast passing + 6 slow · fast subset ~6s; slow tests download models / run native quant |
+| `tests/` | ✅ runs | Fast and slow suites; slow tests download models / run native quant |
 | `llm_optimization/lora_finetune.py` | ✅ wired · GPU pending | Phase 2 — RQ1 (CPU smoke proven) |
 | `llm_optimization/dpo_citation_alignment.py` | ✅ wired · GPU pending | Phase 3 — RQ2 (CPU smoke proven) |
 | `llm_optimization/distillation/` | ✅ wired · GPU pending | Phase 6 — RQ5 student KD |
@@ -266,7 +266,7 @@ Built with: PyTorch, Hugging Face Transformers, PEFT, sentence-transformers, Qdr
 **Third-party licenses:** all dependencies are pulled via pip and keep their own (Apache/MIT/BSD) licenses; model weights follow their Hugging Face model cards; SEC EDGAR filings are public-domain US government data.
 
 References:
-- [TurboQuant — Google Research, 2024](https://research.google/blog/turboquant-redefining-ai-efficiency-with-extreme-compression/) — KV-cache + vector quantization
+- [TurboQuant — Google Research, 2025](https://research.google/blog/turboquant-redefining-ai-efficiency-with-extreme-compression/) — KV-cache + vector quantization
 - [GraphRAG — Microsoft Research, 2024](https://www.microsoft.com/en-us/research/project/graphrag/) — graph-aware retrieval (companion project)
 - [DPO — Rafailov et al., 2023](https://arxiv.org/abs/2305.18290) — preference alignment
 - [LoRA — Hu et al., 2021](https://arxiv.org/abs/2106.09685) — parameter-efficient fine-tuning
