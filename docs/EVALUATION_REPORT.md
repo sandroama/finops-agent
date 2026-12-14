@@ -1,3 +1,5 @@
+> **Note (2026-12):** this file predates the README. Its memory and index figures are byte-count calculations on a small encoder and a 320-vector index, not measured system results; see the README for what was measured.
+
 # finops-agent — Evaluation Report
 
 > Consolidated results across all phases, captured **2026-04-28** on a CPU-only
