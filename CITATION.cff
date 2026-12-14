@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Amaglobeli
     given-names: Sandro
-    affiliation: Northeastern University
+    affiliation: Stony Brook University
 date-released: 2026-04-28
 license: MIT
 url: "https://github.com/sandroama/finops-agent"
