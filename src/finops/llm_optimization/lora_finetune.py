@@ -138,9 +138,7 @@ def run_lora_training(
             TrainingArguments,
         )
     except ImportError as e:  # pragma: no cover  — extras handle this
-        raise ImportError(
-            "Heavy ML deps required. `pip install -e .` from the repo root."
-        ) from e
+        raise ImportError("Heavy ML deps required. `pip install -e .` from the repo root.") from e
 
     torch.manual_seed(cfg.seed)
 
