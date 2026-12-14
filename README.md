@@ -2,42 +2,42 @@
 
 # finops-agent
 
-### Efficient financial LLM agent — RAG + LoRA + DPO + quantization + distillation for SEC-filing Q&A
+### SEC-filing research agent: hybrid retrieval, schema-validated extraction, and a bounded ReAct agent over four audited tools
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Status: Phases 1–6 wired](https://img.shields.io/badge/status-phases%201–6%20wired-success)](BUILD_PLAN.md)
 [![CI](https://github.com/sandroama/finops-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/sandroama/finops-agent/actions/workflows/ci.yml)
-[![Eval Report](https://img.shields.io/badge/eval-RQ3–RQ5%20measured%20·%20RQ1–RQ2%20protocol--proof-success)](docs/EVALUATION_REPORT.md)
-[![🤗 Demo](https://img.shields.io/badge/🤗-Spaces%20deployable-FF9D00)](DEPLOYMENT.md)
 
-[**Live demo**](DEPLOYMENT.md) · [**Eval report**](docs/EVALUATION_REPORT.md) · [**Build plan**](BUILD_PLAN.md) · [**Research questions**](docs/research_questions.md) · [**Architecture**](docs/architecture.md) · [**Usage**](docs/USAGE.md) · [**API**](docs/API.md)
+[**Eval report**](docs/EVALUATION_REPORT.md) · [**Build plan**](BUILD_PLAN.md) · [**Research questions**](docs/research_questions.md) · [**Architecture**](docs/architecture.md) · [**Usage**](docs/USAGE.md) · [**API**](docs/API.md) · [**Deployment notes**](DEPLOYMENT.md)
 
 </div>
 
 ---
 
-## Headline results
+## Summary
 
-Every number below is **measured** and reproducible from the commands in [`docs/EVALUATION_REPORT.md`](docs/EVALUATION_REPORT.md). Sources are linked.
+finops-agent is a research workbench for SEC filings. It chunks 10-K and 10-Q text, retrieves passages with BM25 and a dense
+FAISS index fused by reciprocal rank fusion, extracts structured signals as JSON that is validated against a schema and
+retried when invalid, and runs a bounded ReAct loop over four audited tools: document search, read-only SQL, a calculator,
+and a report renderer, all behind a FastAPI service. The agent loop currently runs with scripted and heuristic backends,
+and the extraction pipeline defaults to a deterministic mock LLM, so no LLM-generated answer has been evaluated and there
+is no financial QA quality number. The repo also holds experiment modules for LoRA, DPO, quantization, and distillation.
+Those ran only on small models or synthetic data (the LoRA and DPO training loops are protocol checks on CPU), so they
+are not presented as results.
 
-| Result | Number | What it means | Source |
-|---|---|---|---|
-| **Inference quantization (RQ3)** | **47.5% memory cut** at **0.989** hidden-state overlap | torch dynamic int8 on `all-MiniLM-L6-v2` (90.8 MB → 47.7 MB) with near-identical outputs | [phase4.md](docs/results/phase4.md) |
-| **Vector-index quantization (RQ4)** | **192× smaller index** at **recall@10 parity** | All 5 FAISS variants tie on per-query hits (abs. recall 0.375, n=16); IVF-PQ m=8 gives the 192× memory cut | [phase5.md](docs/results/phase5.md) |
-| **Quality-per-dollar Pareto (RQ5)** | **9-config** table, per-phase frontiers auto-aggregated | One table across Phases 4–6; frontiers computed within each phase (quality metrics are incomparable across phases); protocol-proof placeholder rows marked n/a | [phase6_pareto.md](docs/results/phase6_pareto.md) |
+## What was measured, and what was not
 
-*Further results pending GPU run — see [NEXT_STEPS.md](NEXT_STEPS.md).* The LoRA fine-tune (RQ1) and citation-faithfulness DPO (RQ2) training loops are protocol-proven end-to-end on CPU; their **quality** numbers (F1 lift, unsupported-claim-rate drop on a 7B-class base) need a real GPU run.
+| Area | Status | Notes |
+|---|---|---|
+| **Tool security** | Hardened in a later private version, **not yet in this public copy** | Red-teaming with a separate harness (AgentGauntlet) led to an AST sandbox for the calculator and SQLite's authorizer for read-only SQL. Those July 2026 fixes have not been synced here yet; until they are, do not expose the calculator or SQL tool in this copy to untrusted input. |
+| **Retrieval, extraction, agent loop** | Working, offline | Runs end to end on the deterministic `MockLLMBackend` and the scripted/heuristic agent backends. OpenAI and Anthropic backends exist for extraction but no evaluated run is reported. |
+| **Inference and vector-index quantization (RQ3, RQ4)** | Small-model experiments only | Run on CPU with `all-MiniLM-L6-v2` and a 320-vector BGE-small index queried 16 times. The reported size figures are byte-count calculations, not measured serving memory, and the 16-query sample is too small to support a retrieval-quality claim. |
+| **Quality-per-dollar table (RQ5)** | Aggregator built | Collects the per-phase result files into one table. It holds small-model and placeholder rows, so it does not give a cost-per-answer figure. |
+| **LoRA fine-tune (RQ1), citation DPO (RQ2), distillation** | Protocol only | The training loops run end to end on CPU with toy models and synthetic data. No quality result exists; a GPU run is described in [NEXT_STEPS.md](NEXT_STEPS.md). |
 
-> **Statistical rigor (read before citing).** These are CPU-measured point
-> estimates on small samples — honest floors, not tight benchmarks. Exact `n`,
-> methodology, and 95% CIs are in
-> [EVALUATION_REPORT → Statistical rigor & limitations](docs/EVALUATION_REPORT.md#statistical-rigor--limitations);
-> regenerate them with `python scripts/compute_cis.py`.
->
-> - **47.5% memory cut / 192× compression** — *exact byte ratios*, no sampling variance.
-> - **0.989 hidden-state overlap** — a **single fingerprint cosine** (8 forward passes over 3 prompts), a sanity proxy, **not** a downstream-quality claim; no CI is claimed for one scalar.
-> - **recall@10 parity across all 5 FAISS variants (not 100% absolute recall; abs = 0.375, n = 16)** — the defensible claim is the **parity** (all 5 FAISS variants return identical per-query hits), not the absolute recall: 0.375 on **n = 16** queries over a **320-vector** index, Wilson 95% CI **[0.185, 0.614]**. The wide band is the small-`n` reality; a ~200–500-query held-out set would tighten it ≈3.5–5.6×.
+Details and the raw result files are in [`docs/EVALUATION_REPORT.md`](docs/EVALUATION_REPORT.md) and [`docs/results/`](docs/results/).
+Some of those files predate this summary and still print headline ratios from the small-model runs; read them with the limits above.
 
 ---
 
@@ -88,11 +88,11 @@ flowchart LR
     EXTRACT --> VERIFY["Citation faithfulness<br/>claim-split + verify"]
     VERIFY --> OUT(["Cited answer<br/>+ extracted signals"])
 
-    subgraph Opt["★ Optimization layer (the differentiator)"]
+    subgraph Opt["Optimization experiments (small-model / protocol only)"]
         direction TB
         L["LoRA fine-tune<br/>RQ1"] --> D["Citation DPO<br/>RQ2"]
         D --> QN["Inference quant<br/>int8 — RQ3"]
-        QN --> VQ["Vector quant<br/>192× — RQ4"]
+        QN --> VQ["Vector-index quant<br/>RQ4"]
         VQ --> KD["Distillation<br/>small student"]
         KD --> PAR["Quality-per-$<br/>Pareto — RQ5"]
     end
@@ -134,17 +134,17 @@ Deeper ASCII layer diagram: [`docs/architecture.md`](docs/architecture.md).
 
 ---
 
-## Why this project is different
+## Research questions
 
-Most "RAG over financial docs" projects stop at *"I used LangChain."* This one explicitly answers **5 falsifiable research questions** about how to make a domain LLM agent measurably better and cheaper.
+The project is organized around five research questions about making a domain agent better and cheaper. Only small-model or protocol runs exist so far.
 
 | RQ | Question | Phase | Status |
 |---|---|---|---|
-| **RQ1** | Does LoRA fine-tuning improve structured financial signal extraction? | Phase 2 | wired (CPU smoke ✅ · GPU run pending) |
-| **RQ2** | Does citation-faithfulness DPO reduce unsupported claims? | Phase 3 | wired (CPU smoke ✅ · GPU run pending) |
-| **RQ3** | Quality vs. cost frontier under inference quantization (FP16 / 8-bit / 4-bit / KV-cache quant) | Phase 4 | **CPU floor measured ✅** |
-| **RQ4** | Can vector-index quantization (PQ / OPQ / TurboQuant-inspired) preserve recall at lower memory? | Phase 5 | **measured ✅** |
-| **RQ5** | What's the best **quality-per-dollar** configuration overall? | Phase 6 | **9-config Pareto ✅** |
+| **RQ1** | Does LoRA fine-tuning improve structured financial signal extraction? | Phase 2 | wired (CPU protocol check · GPU run pending) |
+| **RQ2** | Does citation-faithfulness DPO reduce unsupported claims? | Phase 3 | wired (CPU protocol check · GPU run pending) |
+| **RQ3** | Quality vs. cost frontier under inference quantization (FP16 / 8-bit / 4-bit / KV-cache quant) | Phase 4 | small-model CPU run only |
+| **RQ4** | Can vector-index quantization (PQ / OPQ / TurboQuant-inspired) preserve recall at lower memory? | Phase 5 | small-model CPU run only (n = 16 queries) |
+| **RQ5** | What's the best **quality-per-dollar** configuration overall? | Phase 6 | aggregator built; no real cost data |
 
 Full RQ definitions with pass criteria: [docs/research_questions.md](docs/research_questions.md). Build order: [BUILD_PLAN.md](BUILD_PLAN.md).
 
@@ -152,13 +152,13 @@ Full RQ definitions with pass criteria: [docs/research_questions.md](docs/resear
 
 ## Results discussion
 
-The full ablation tables, honest failure analysis, and reproduction commands live in [`docs/EVALUATION_REPORT.md`](docs/EVALUATION_REPORT.md). Highlights:
+The experiment tables and reproduction commands are in [`docs/EVALUATION_REPORT.md`](docs/EVALUATION_REPORT.md). How to read them:
 
-- **RQ3 — int8 dynamic quantization** ([phase4.md](docs/results/phase4.md)): `quantize_dynamic` drops the Linear-layer weights of `all-MiniLM-L6-v2` from **90.8 MB to 47.7 MB (−47.5%)** while keeping a **0.989** cosine overlap on forward-pass hidden-state fingerprints. Latency is unchanged at this 22M-param scale — qnnpack's int8 matmul ties optimized fp32 BLAS on small matrices. NF4/GPTQ/AWQ and KV-cache quant are GPU-only and slot into the same harness.
-- **RQ4 — vector-index quantization** ([phase5.md](docs/results/phase5.md)): on a 320-vector BGE-small corpus, **all five FAISS variants tie on recall@10**. IVF-PQ m=8 gives a **192× memory reduction** (1,536 → 8 bytes/vec) at the same retrieval quality. Extrapolated to 10⁷ docs: flat fp32 = 15 GiB vs. IVF-PQ m=8 = 80 MiB.
-- **RQ5 — quality-per-dollar Pareto** ([phase6_pareto.md](docs/results/phase6_pareto.md)): the aggregator reads every per-phase JSON in `docs/results/` and auto-builds a **9-config** table, marking dominated vs. Pareto-frontier configurations **within each phase** (quality metrics are incomparable across phases, so no cross-phase domination) and flagging unmeasured protocol-proof rows (the tiny-gpt2 distillation pair) as n/a. Future GPU JSONs (e.g. `phase2_lora_real.json`) drop in with **zero code changes**.
+- **RQ3, int8 dynamic quantization** ([phase4.md](docs/results/phase4.md)): `quantize_dynamic` on `all-MiniLM-L6-v2`, a 22M-parameter encoder, on CPU. The size change is computed from parameter byte counts rather than measured in a running server, and output agreement is checked with one fingerprint cosine over a few prompts. Latency did not change at this scale. Nothing here says how int8 would behave on a 7B-class generator.
+- **RQ4, vector-index quantization** ([phase5.md](docs/results/phase5.md)): five FAISS variants (flat, scalar-quantized, IVF-PQ) on a 320-vector BGE-small index with 16 queries. The compression figures come from the bytes-per-vector formula, and 16 queries cannot establish that recall is preserved.
+- **RQ5, quality-per-dollar table** ([phase6_pareto.md](docs/results/phase6_pareto.md)): the aggregator reads every per-phase JSON in `docs/results/` and marks frontier configurations within each phase, since quality metrics differ across phases. Placeholder rows are marked n/a, and new result files drop in without code changes.
 
-The CPU smokes for RQ1/RQ2 ([phase2.md](docs/results/phase2.md), [phase3.md](docs/results/phase3.md)) prove the LoRA and DPO training loops run end-to-end (DPO reward-accuracy hits 1.000 in 2 epochs on a 12-pair synthetic set). The same goes for the **distillation** smoke: the tiny-gpt2 student reaches quality 0.9976 vs. its teacher (final_loss = 0.0024, [phase6_pareto.md](docs/results/phase6_pareto.md)) — a protocol-proof on a toy pair, not a compression-quality claim. They are deliberately **not** presented as quality claims — see [NEXT_STEPS.md](NEXT_STEPS.md) for the GPU plan that turns them into real F1 / faithfulness numbers.
+The CPU runs for RQ1 and RQ2 ([phase2.md](docs/results/phase2.md), [phase3.md](docs/results/phase3.md)) and the tiny-gpt2 distillation pair show that the LoRA, DPO, and distillation loops run end to end on toy models and a small synthetic preference set. They are protocol checks, not quality results; [NEXT_STEPS.md](NEXT_STEPS.md) has the GPU plan.
 
 ---
 
@@ -181,14 +181,14 @@ The CPU smokes for RQ1/RQ2 ([phase2.md](docs/results/phase2.md), [phase3.md](doc
 | `agent/orchestrator.py` | ✅ working | Bounded ReAct loop; scripted + heuristic + (Phase 2+) LLM backends |
 | `agent/audit_log.py` | ✅ working | Append-only sink; in-memory + JSONL backends |
 | `agent/tools/doc_search_tool.py` | ✅ working | Searches the indexed corpus via any retriever |
-| `agent/tools/sql_tool.py` | ✅ working | Read-only SQLite with seeded `filings` + `tickets` tables |
-| `agent/tools/code_exec_tool.py` | ✅ working | AST-validated, subprocess-sandboxed expression evaluator |
+| `agent/tools/sql_tool.py` | ✅ working | SQLite with seeded `filings` + `tickets` tables; read-only enforcement here predates the authorizer fix (see Summary) |
+| `agent/tools/code_exec_tool.py` | ✅ working | AST-checked expression evaluator in a subprocess; predates the sandbox fix (see Summary) |
 | `agent/tools/report_tool.py` | ✅ working | Stakeholder-ready HTML report rendering |
 | `api/main.py` | ✅ working | `/v1/extract`, `/v1/qa`, `/v1/citations/verify`, `/v1/agent`, `/v1/agent/tools` |
 | `dashboard/app.py` | ✅ working | 5-tab Streamlit: Pipeline · Agent · Ablations · Pareto · About |
-| `llm_optimization/torch_quant_bench.py` | ✅ **measured** | Phase 4 — RQ3 int8 dynamic quant (CPU floor) |
-| `llm_optimization/vector_quantization_bench.py` | ✅ **measured** | Phase 5 — RQ4 FAISS IVF-PQ / ScalarQuantizer |
-| `llm_optimization/quality_per_dollar.py` | ✅ **measured** | Phase 6 — RQ5 Pareto aggregator |
+| `llm_optimization/torch_quant_bench.py` | ✅ runs | Phase 4 — RQ3 int8 dynamic quant, small model on CPU |
+| `llm_optimization/vector_quantization_bench.py` | ✅ runs | Phase 5 — RQ4 FAISS IVF-PQ / ScalarQuantizer, 320-vector index |
+| `llm_optimization/quality_per_dollar.py` | ✅ runs | Phase 6 — RQ5 Pareto aggregator |
 | `tests/` | ✅ **104 collected** | 19 test modules · 98 fast passing + 6 slow · fast subset ~6s; slow tests download models / run native quant |
 | `llm_optimization/lora_finetune.py` | ✅ wired · GPU pending | Phase 2 — RQ1 (CPU smoke proven) |
 | `llm_optimization/dpo_citation_alignment.py` | ✅ wired · GPU pending | Phase 3 — RQ2 (CPU smoke proven) |
@@ -236,7 +236,7 @@ finops-agent/
 ## What this project is NOT
 
 - ❌ A TurboQuant kernel reproduction. The intellectual contribution is honest *benchmarking* across configurations (TurboQuant-inspired), not new CUDA kernels.
-- ❌ A generic RAG demo. The 5 RQs and the ablation tables they produce differentiate this from "I used LangChain."
+- ❌ A finished financial QA system. No LLM-generated answer has been evaluated, and there is no QA accuracy or cost-per-answer number.
 - ❌ Pretraining from scratch. "Make the LLM better" = LoRA + DPO + distillation + quantization. Not pretraining.
 
 ---
