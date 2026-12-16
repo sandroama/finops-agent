@@ -893,9 +893,7 @@ with tab_pareto:
             }
         ).assign(**{"On frontier": pareto["pareto"].map({True: "✓ yes", False: "— no"})})
         st.dataframe(
-            pareto_table.style.format(
-                {"Composite quality": "{:.3f}", "$ / 1k answers": "${:.2f}"}
-            ),
+            pareto_table.style.format({"Composite quality": "{:.3f}", "$ / 1k answers": "${:.2f}"}),
             use_container_width=True,
             hide_index=True,
         )

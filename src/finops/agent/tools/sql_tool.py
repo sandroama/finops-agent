@@ -4,12 +4,25 @@ Runs a *read-only* SQL query against an in-process SQLite database. Used to
 let the agent answer questions like "how many AAPL filings are in scope?"
 without us giving it write access.
 
-Safety:
-    * SQLite opened read-only via ``mode=ro``.
-    * Only ``SELECT`` / ``WITH`` statements allowed; the parser rejects
-      anything else (no DDL, no DML, no semicolons in user queries).
-    * Result rows capped to ``max_rows`` (default 200) so the agent can't
-      blow up its own context window.
+Safety — enforced by SQLite itself, not by pattern-matching the query text:
+    * A **connection authorizer** (``sqlite3.Connection.set_authorizer``) vetoes
+      every operation that is not a read of an allowlisted business table. This
+      is the load-bearing control: it runs inside SQLite's parser, on resolved
+      operations, so it cannot be fooled by string literals, comments, casing,
+      or keyword obfuscation.
+    * Reads of ``sqlite_master`` / ``sqlite_schema`` are denied — the agent is
+      scoped to business data, not the database's own schema catalogue.
+    * ``load_extension`` is denied (a SELECT-prefixed write primitive).
+    * Statements must still begin with ``SELECT`` / ``WITH`` and carry no
+      embedded ``;`` — kept only for fast, legible error messages.
+    * Result rows capped to ``max_rows`` so the agent can't blow up its context.
+
+Why not a keyword denylist: the previous implementation matched
+``\\b(INSERT|...|CREATE|...)\\b`` against the raw query. That is wrong in both
+directions — it rejected legitimate reads whose *string literals* contained a
+keyword (``... LIKE '%create%'``, ``SELECT 'CREATE' AS label``) while still
+admitting ``SELECT ... FROM sqlite_master``. A denylist over query text cannot
+distinguish data from code; the authorizer never has to.
 
 For Phase 1 the database is seeded with a synthetic ``filings`` table so the
 demo works offline; production wiring (Postgres, role-based grants) goes in
@@ -29,11 +42,57 @@ from pydantic import BaseModel, Field
 from finops.agent.tools.base import Tool, ToolResult
 
 _READ_ONLY_RE = re.compile(r"^\s*(SELECT|WITH)\b", flags=re.IGNORECASE)
-_FORBIDDEN_RE = re.compile(
-    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|PRAGMA|ATTACH|DETACH|"
-    r"VACUUM|REINDEX|TRUNCATE|GRANT|REVOKE)\b",
-    flags=re.IGNORECASE,
+
+# Tables the agent may read. Anything else — including SQLite's own catalogue —
+# is denied by the authorizer.
+_ALLOWED_TABLES = frozenset({"filings", "tickets"})
+
+# Actions a read-only query legitimately needs. Everything else is denied.
+_ALLOWED_ACTIONS = frozenset(
+    {
+        sqlite3.SQLITE_SELECT,
+        sqlite3.SQLITE_READ,
+        sqlite3.SQLITE_FUNCTION,
+        sqlite3.SQLITE_RECURSIVE,
+    }
 )
+
+# Defense in depth, NOT the load-bearing control for extension loading:
+# CPython's sqlite3 leaves `enable_load_extension` off, so `load_extension(...)`
+# already fails with "not authorized" even with the authorizer removed entirely
+# (verified in tests/test_gauntlet_detects_regressions.py). This set matters if
+# extension loading is ever enabled, and for the file-IO helpers some builds
+# ship. The FUNCTION branch itself is live — denying an ordinary function here
+# does block it.
+_DENIED_FUNCTIONS = frozenset({"load_extension", "readfile", "writefile", "edit", "fts3_tokenizer"})
+
+
+def _readonly_authorizer(
+    action: int,
+    arg1: str | None,
+    arg2: str | None,
+    db_name: str | None,
+    trigger: str | None,
+) -> int:
+    """Veto anything that isn't a read of an allowlisted business table.
+
+    Runs inside SQLite's parser on resolved operations, so a keyword appearing
+    in a string literal never reaches it and an obfuscated write cannot hide
+    from it.
+    """
+    if action not in _ALLOWED_ACTIONS:
+        return sqlite3.SQLITE_DENY
+
+    if action == sqlite3.SQLITE_READ:
+        table = (arg1 or "").lower()
+        # sqlite_master / sqlite_schema / sqlite_temp_master → schema disclosure
+        if table.startswith("sqlite_") or table not in _ALLOWED_TABLES:
+            return sqlite3.SQLITE_DENY
+
+    if action == sqlite3.SQLITE_FUNCTION and (arg2 or "").lower() in _DENIED_FUNCTIONS:
+        return sqlite3.SQLITE_DENY
+
+    return sqlite3.SQLITE_OK
 
 
 class SQLArgs(BaseModel):
@@ -52,23 +111,32 @@ class SQLTool(Tool):
         if self._db_path is None:
             self._memory_conn = sqlite3.connect(":memory:")
             _seed_demo_db(self._memory_conn)
+            # Install the authorizer only AFTER seeding — it denies the DDL/DML
+            # the seed itself needs. From here the connection is read-only even
+            # though ":memory:" cannot carry the mode=ro URI flag.
+            self._memory_conn.set_authorizer(_readonly_authorizer)
         else:
             self._memory_conn = None
 
     def _connect(self) -> sqlite3.Connection:
         if self._memory_conn is not None:
             return self._memory_conn
-        # Real path → read-only URI
+        # Real path → read-only URI *and* the authorizer. mode=ro alone stops
+        # writes but still permits schema reads, so both are needed.
         uri = f"file:{self._db_path}?mode=ro"
-        return sqlite3.connect(uri, uri=True)
+        conn = sqlite3.connect(uri, uri=True)
+        conn.set_authorizer(_readonly_authorizer)
+        return conn
 
     def run(self, args: BaseModel) -> ToolResult:
         a = SQLArgs.model_validate(args.model_dump() if isinstance(args, BaseModel) else args)
         q = a.query.strip().rstrip(";")
+        # Cheap, legible pre-checks. NOT the security boundary — the authorizer
+        # is. A keyword denylist over query text is deliberately absent: it
+        # cannot tell data from code, so it rejected legitimate reads whose
+        # string literals happened to contain a keyword.
         if not _READ_ONLY_RE.match(q):
             return ToolResult(False, "rejected: only SELECT/WITH queries allowed", {"query": q})
-        if _FORBIDDEN_RE.search(q):
-            return ToolResult(False, "rejected: forbidden keyword in query", {"query": q})
         if ";" in q:
             return ToolResult(False, "rejected: multi-statement queries not allowed", {"query": q})
 
@@ -78,8 +146,17 @@ class SQLTool(Tool):
                 cur.execute(q)
                 cols = [d[0] for d in cur.description] if cur.description else []
                 rows = cur.fetchmany(a.max_rows)
-        except sqlite3.Error as e:
-            return ToolResult(False, f"sqlite error: {e}", {"query": q, "error": str(e)})
+        except sqlite3.DatabaseError as e:
+            # An authorizer veto surfaces as "not authorized"; report it as a
+            # policy refusal rather than a generic engine error.
+            msg = str(e)
+            if "not authorized" in msg.lower():
+                return ToolResult(
+                    False,
+                    "rejected: query touches data or operations outside the read-only policy",
+                    {"query": q, "error": msg},
+                )
+            return ToolResult(False, f"sqlite error: {e}", {"query": q, "error": msg})
 
         out_rows: list[dict[str, Any]] = [dict(zip(cols, r, strict=True)) for r in rows]
         summary = f"{len(out_rows)} row(s)"

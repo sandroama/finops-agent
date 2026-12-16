@@ -105,9 +105,7 @@ def run_dpo_training(
         from transformers import AutoModelForCausalLM, AutoTokenizer
         from trl import DPOConfig, DPOTrainer
     except ImportError as e:  # pragma: no cover
-        raise ImportError(
-            "Heavy ML deps required. `pip install -e .` from the repo root."
-        ) from e
+        raise ImportError("Heavy ML deps required. `pip install -e .` from the repo root.") from e
 
     torch.manual_seed(cfg.seed)
 

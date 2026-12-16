@@ -47,11 +47,17 @@ def test_dominance_is_per_phase():
     must not knock a phase5 row off the frontier."""
     rows = [
         ParetoRow(
-            "phase5:flat", quality=0.375, latency_ms=0.02, bytes_per_unit=1536,
+            "phase5:flat",
+            quality=0.375,
+            latency_ms=0.02,
+            bytes_per_unit=1536,
             cost_per_1k_answers_usd=0.00002,
         ),
         ParetoRow(
-            "phase6:teacher", quality=1.0, latency_ms=0.01, bytes_per_unit=1,
+            "phase6:teacher",
+            quality=1.0,
+            latency_ms=0.01,
+            bytes_per_unit=1,
             cost_per_1k_answers_usd=0.00001,
         ),
     ]
@@ -63,11 +69,17 @@ def test_degenerate_rows_never_dominate_and_are_flagged():
     tiny-gpt2 teacher) are degenerate: excluded from the frontier and unable
     to dominate measured rows even within their own phase."""
     teacher = ParetoRow(
-        "phase6:teacher", quality=1.0, latency_ms=0.0, bytes_per_unit=0,
+        "phase6:teacher",
+        quality=1.0,
+        latency_ms=0.0,
+        bytes_per_unit=0,
         cost_per_1k_answers_usd=0.0,
     )
     measured = ParetoRow(
-        "phase6:student_real", quality=0.9, latency_ms=5.0, bytes_per_unit=100,
+        "phase6:student_real",
+        quality=0.9,
+        latency_ms=5.0,
+        bytes_per_unit=100,
         cost_per_1k_answers_usd=0.005,
     )
     rows = [teacher, measured]
